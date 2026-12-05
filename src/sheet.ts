@@ -143,9 +143,6 @@ export function buildGrid(s: State, rates: Rates, today: Date): Grid {
       if (p.note) put('E', r, { v: `(${p.note})`, bold: true })
     })
 
-  // Покер — выигрыши без налога, жирным в столбце O под подписками.
-  s.poker.forEach((p, i) => put('O', Math.max(22, subTotal + 2) + i, { v: p.amount, bold: true }))
-
   // Налоги: столбцы доходов P, Q, R…, справа — взносы в налоговую с датами и итоги.
   const tc = s.tax.columns
   const taxCols = tc.map((_, i) => COLS[15 + i])

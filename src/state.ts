@@ -31,17 +31,18 @@ export function emptyState(): State {
     bankLinks: { pko: null, revolut: null },
     ops: [],
     lastCommentId: 0,
-    poker: [],
   }
 }
 
 /** Обновляет данные старых версий. Возвращает тот же объект, если менять нечего. */
 export function migrate(s: any): State {
-  if (s?.version === 2) return s
+  // Раздел «Покер» удалён 05.12.2026 — убрать его и из сохранённых данных.
+  if (s?.version === 2 && !('poker' in s)) return s
   const n = structuredClone(s)
+  delete n.poker
+  if (n.version === 2) return n
   const ren = (r: { name: string }) => (r.name = RENAMES[r.name] ?? r.name)
   ;[n.incomes, n.expenses, n.subs, n.assets, n.liabilities, n.tax?.columns].forEach((l: any[] | undefined) => l?.forEach(ren))
-  n.poker ??= []
   n.version = 2
   return n
 }

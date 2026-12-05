@@ -25,11 +25,6 @@ const SHAPES: Record<string, CSSProperties[]> = {
     box({ right: 20, top: -70, width: 250, height: 250, borderRadius: '50%', background: '#fff', border: `2px solid ${INK}` }),
     box({ right: 150, top: 20, width: 0, height: 0, borderTop: '36px solid transparent', borderBottom: '36px solid transparent', borderLeft: `280px solid ${RED}`, transform: 'rotate(-14deg)' }),
   ],
-  // «Сказ про два квадрата».
-  Покер: [
-    box({ right: 120, top: 20, width: 140, height: 140, background: INK }),
-    box({ right: 30, top: 110, width: 130, height: 130, background: RED, transform: 'rotate(-16deg)' }),
-  ],
   // «Горизонтальный небоскрёб»: балка на опорах.
   Квартира: [
     box({ right: -20, top: 40, width: 300, height: 40, background: INK }),

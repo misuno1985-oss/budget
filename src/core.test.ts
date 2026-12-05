@@ -149,17 +149,19 @@ describe('уведомления в формате банков', () => {
 })
 
 describe('обновление старых данных', () => {
-  it('переименовывает бренды и добавляет покер один раз', async () => {
+  it('переименовывает бренды один раз и убирает удалённый раздел «Покер»', async () => {
     const { migrate } = await import('./state')
-    const old: any = { ...sample(), version: 1, poker: undefined }
+    const old: any = { ...sample(), version: 1, poker: [{ id: 'p', date: '2026-01-01', name: 'x', amount: 1 }] }
     old.subs = [{ id: 's', name: 'Клод', day: 1, price: 1, paid: true }]
     old.tax.columns[1].name = 'Кофе'
     const m = migrate(old)
     expect(m.version).toBe(2)
     expect(m.subs[0].name).toBe('Claude')
     expect(m.tax.columns[1].name).toBe('Buy Me a Coffee')
-    expect(m.poker).toEqual([])
+    expect('poker' in m).toBe(false)
     expect(migrate(m)).toBe(m)
+    const v2: any = { ...m, poker: [] }
+    expect(migrate(v2)).toEqual(m)
   })
 })
 

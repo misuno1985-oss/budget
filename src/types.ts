@@ -131,13 +131,6 @@ export interface BankFeed {
   errors: string[]
 }
 
-export interface PokerWin {
-  id: string
-  date: string
-  name: string
-  amount: number
-}
-
 export interface State {
   version: 2
   payday: string
@@ -156,8 +149,6 @@ export interface State {
   bankLinks: Record<Bank, string | null>
   ops: Op[]
   lastCommentId: number
-  /** Выигрыши в покер — учёт без налога. */
-  poker: PokerWin[]
   /**
    * Личные правила разнесения уведомлений (работодатели, свои получатели) — только в закрытых данных.
    * match — регулярное выражение по тексту уведомления; skip — доход, который не идёт в налоги.

@@ -15,8 +15,8 @@ import { type StatementBank } from './statement'
 import { fmt, Logos, MoneyInput, Num, Rows, Txt } from './ui'
 
 const LKEY = 'budget.state'
-// Порядок меню; «Покер» — отдельной сноской под «Настройками».
-const TABS = ['Месяц', 'Капитал', 'Налоги', 'Квартира', 'Дочка', 'Операции', 'Настройки', 'Покер'] as const
+// Порядок меню.
+const TABS = ['Месяц', 'Капитал', 'Налоги', 'Квартира', 'Дочка', 'Операции', 'Настройки'] as const
 type Tab = (typeof TABS)[number]
 const BANK_NAME: Record<Bank, string> = { pko: 'PKO', revolut: 'Revolut' }
 
@@ -42,7 +42,7 @@ const ruDate = (iso: string) => new Date(iso).toLocaleString('ru-RU', { day: '2-
 
 export default function App() {
   const [state, setState] = useState<State>(localState)
-  const [tab, setTab] = useState<Tab>(() => (localStorage.getItem('budget.tab') as Tab) || 'Месяц')
+  const [tab, setTab] = useState<Tab>(() => TABS.find(x => x === localStorage.getItem('budget.tab')) ?? 'Месяц')
   const [rates, setRates] = useState<RatesInfo>(cachedRates)
   const [settings, setSettings] = useState<Settings>(loadSettings)
   const [status, setStatus] = useState('')
@@ -291,8 +291,8 @@ export default function App() {
         </div>
         <nav>
           {TABS.map(x => (
-            <button key={x} className={(x === 'Покер' ? 'tab foot' : 'tab') + (x === tab ? ' on' : '')} onClick={() => setTab(x)}>
-              {x === 'Покер' ? '*Poker' : x}
+            <button key={x} className={'tab' + (x === tab ? ' on' : '')} onClick={() => setTab(x)}>
+              {x}
               {x === 'Операции' && unknown > 0 && <span className="badge">{unknown}</span>}
             </button>
           ))}
@@ -609,52 +609,6 @@ export default function App() {
               <b className={t.left > 0 ? 'neg' : 'pos'}>{fmt(t.left, 2)}</b>
             </div>
             <p className="muted small">«Осталось» автоматически стоит в долгах капитала.</p>
-          </div>
-        </div>
-      )}
-
-      {tab === 'Покер' && (
-        <div className="grid">
-          <div className="card wide">
-            <h3>Покер · без налога</h3>
-            <table className="rows">
-              <thead>
-                <tr>
-                  <th>Дата</th>
-                  <th>Название</th>
-                  <th className="r">Сумма, zł</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {state.poker.map((p, i) => (
-                  <tr key={p.id}>
-                    <td>
-                      <input type="date" value={p.date} onChange={e => upd(s => void (s.poker[i].date = e.target.value))} />
-                    </td>
-                    <td>
-                      <Txt value={p.name} placeholder="Выигрыш" onChange={v => upd(s => void (s.poker[i].name = v))} />
-                    </td>
-                    <td className="r">
-                      <Num value={p.amount} onChange={v => upd(s => void (s.poker[i].amount = v))} />
-                    </td>
-                    <td className="del">
-                      <button className="x" aria-label="Удалить" onClick={() => confirm('Удалить запись?') && upd(s => void s.poker.splice(i, 1))}>
-                        ×
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <button className="add" onClick={() => upd(s => void s.poker.push({ id: uid(), date: new Date().toISOString().slice(0, 10), name: '', amount: 0 }))}>
-              + строка
-            </button>
-            <div className="sum big">
-              <span>Всего</span>
-              <b>{fmt(state.poker.reduce((a, p) => a + p.amount, 0), 2)} zł</b>
-            </div>
-            <p className="muted small">С покера налог не считается, в налоги эти суммы не попадают.</p>
           </div>
         </div>
       )}
