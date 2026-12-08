@@ -372,7 +372,7 @@ export default function App() {
           </div>
           <div className="card">
             <h3>Расходы</h3>
-            <Rows rows={state.expenses} rates={R} withPlan onChange={r => upd(s => void (s.expenses = r))} />
+            <Rows rows={state.expenses} rates={R} withPlan withPay onChange={r => upd(s => void (s.expenses = r))} />
             <div className="star">
               <span>Подписки (осталось)</span>
               <b>{fmt(m.subs)}</b>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { brandsOf } from './brands'
 import { toPln } from './calc'
 import { uid } from './state'
-import { CURRENCIES, CUR_SIGN, type Money, type Rates, type Row } from './types'
+import { CURRENCIES, CUR_SIGN, PAY_NAME, type Money, type Pay, type Rates, type Row } from './types'
 
 /** Денежные суммы — всегда с сотыми. */
 export const fmt = (n: number, d = 2) =>
@@ -166,6 +166,7 @@ export function Rows({
   rates,
   live,
   withPlan,
+  withPay,
   addLabel = '+ строка',
   extra,
 }: {
@@ -174,6 +175,8 @@ export function Rows({
   rates: Rates
   live?: boolean
   withPlan?: boolean
+  /** Колонка «чем платим»: PKO / Revolut / Готувка (для расходов). */
+  withPay?: boolean
   addLabel?: string
   extra?: (r: Row) => React.ReactNode
 }) {
@@ -199,6 +202,7 @@ export function Rows({
             <tr>
               <th />
               <th />
+              {withPay && <th>чем</th>}
               <th className="r">план</th>
               <th className="r">факт</th>
               <th />
@@ -247,6 +251,26 @@ export function Rows({
                   {extra?.(r)}
                 </div>
               </td>
+              {withPay && (
+                <td>
+                  <select
+                    className={'subbank' + (r.pay ? ' ' + r.pay : '')}
+                    value={r.pay ?? ''}
+                    title="Чем платится"
+                    onChange={e => {
+                      const { pay: _, ...rest } = r
+                      onChange(rows.map((x, j) => (j === i ? (e.target.value ? { ...rest, pay: e.target.value as Pay } : rest) : x)))
+                    }}
+                  >
+                    <option value="">—</option>
+                    {(Object.keys(PAY_NAME) as Pay[]).map(p => (
+                      <option key={p} value={p}>
+                        {PAY_NAME[p]}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+              )}
               {withPlan && (
                 <td className="r">
                   <Num className="num plan" width={86} value={r.plan ?? 0} onChange={plan => set(i, { plan })} />

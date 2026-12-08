@@ -15,7 +15,12 @@ export interface Row {
   amt: Money
   /** Предполагаемая сумма (только для расходов), в остаток не входит. */
   plan?: number
+  /** Чем платится (только для расходов): карта PKO, Revolut или наличными. */
+  pay?: Pay
 }
+
+export type Pay = 'pko' | 'revolut' | 'cash'
+export const PAY_NAME: Record<Pay, string> = { pko: 'PKO', revolut: 'Revolut', cash: 'Готувка' }
 
 export interface Sub {
   id: string

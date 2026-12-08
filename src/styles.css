@@ -224,3 +224,8 @@ select.subbank.revolut { color: var(--ink); }
 .paybank { margin-left: 8px; font-size: 12px; font-weight: 600; padding: 1px 6px; border: 1.5px solid currentColor; }
 .paybank.pko { color: #0b3b8c; }
 .paybank.revolut { color: var(--ink); }
+select.subbank.cash { color: #6b4e12; }
+/* Узкое окно: название расхода не сжимается в ноль из-за колонки «чем». */
+.rows td .nmcell { min-width: 96px; }
+/* Окно уже 1300 px: карточки одна под другой, чтобы в расходах хватало места на «чем», план и факт. */
+@media (max-width: 1300px) { .grid { grid-template-columns: minmax(0, 1fr); } }
