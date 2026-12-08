@@ -550,6 +550,26 @@ describe('дата следующего списания подписки', () =
     s.ops.push({ id: 1, at: '2026-10-03T10:00:00Z', bank: 'revolut', text: 'A', amount: 1, cur: 'PLN', dir: -1, status: 'applied', subId: 'a' })
     expect(nextDue(a, s, new Date(2026, 10, 4)).overdue).toBe(true)
   })
+  it('«плачу сам» — плашка за 2 дня до срока и после него, пока не оплачено', async () => {
+    const { dueReminders, dm } = await import('./calc')
+    const s = st()
+    s.payday = '2026-12-10' // месяц бюджета — с 10.11
+    s.subs = [
+      { id: 'a', name: 'Счёт', day: 22, price: 10, paid: false, manual: true },
+      { id: 'b', name: 'Автосписание', day: 21, price: 10, paid: false },
+      { id: 'c', name: 'Пополнение', day: 15, price: 5, paid: false, manual: true },
+      { id: 'd', name: 'Уже оплачено', day: 21, price: 5, paid: true, manual: true },
+    ]
+    expect(dueReminders(s, new Date(2026, 10, 12))).toEqual([])
+    expect(dueReminders(s, new Date(2026, 10, 13)).map(r => s.subs[r.i].id)).toEqual(['c'])
+    const r = dueReminders(s, new Date(2026, 10, 20))
+    expect(r.map(x => [s.subs[x.i].id, dm(x.date), x.late])).toEqual([
+      ['c', '15.11', true],
+      ['a', '22.11', false],
+    ])
+    s.subs[0].paid = true
+    expect(dueReminders(s, new Date(2026, 10, 20)).map(x => s.subs[x.i].id)).toEqual(['c'])
+  })
   it('списали на день раньше — подписка переезжает на этот день; отмена возвращает', async () => {
     const { ingest, undoOp } = await import('./state')
     let s = sample()

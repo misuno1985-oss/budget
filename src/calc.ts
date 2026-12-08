@@ -116,6 +116,25 @@ export function nextDue(x: Sub, s: State, today: Date): { date: Date; overdue: b
   return { date: d, overdue: !x.paid && late < startOfDay(today) }
 }
 
+/** За сколько дней до срока напоминать об оплате вручную. */
+export const REMIND_DAYS = 2
+
+/**
+ * Что пора оплатить самому: подписки с отметкой «плачу сам», не оплаченные, срок через REMIND_DAYS дней или раньше
+ * (прошедший срок тоже — «просрочено»). По сроку, ближайшие первыми.
+ */
+export function dueReminders(s: State, today: Date): { i: number; date: Date; late: boolean }[] {
+  const t = startOfDay(today)
+  return s.subs
+    .flatMap((x, i) => {
+      if (!x.manual || x.paid) return []
+      const { date } = nextDue(x, s, today)
+      const from = new Date(date.getFullYear(), date.getMonth(), date.getDate() - REMIND_DAYS)
+      return from <= t ? [{ i, date, late: date < t }] : []
+    })
+    .sort((a, b) => a.date.getTime() - b.date.getTime())
+}
+
 /** Порядок подписок в списке: сначала неоплаченные по ближайшему сроку (просроченные — первыми), оплаченные — в самом низу. */
 export function subOrder(s: State, today: Date): number[] {
   const due = s.subs.map(x => nextDue(x, s, today).date.getTime())

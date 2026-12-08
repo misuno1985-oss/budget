@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { capital, cycleStart, dm, itemPln, month, nextDue, parseDate, prepaidLeft, subOrder, subPln, tax } from './calc'
+import { capital, cycleStart, dm, dueReminders, itemPln, month, nextDue, parseDate, prepaidLeft, startOfDay, subOrder, subPln, tax } from './calc'
 import { loadBank, loadData, triggerBank, loadSettings, saveData, saveSettings, type Settings } from './github'
 import { cachedRates, fetchRates, nbpRateBefore, type RatesInfo } from './rates'
 import { bookedLabel } from './autobook'
@@ -266,6 +266,7 @@ export default function App() {
             </button>
             <p className="phonelabel">Можно в день</p>
             <b className={'phonesum ' + (m.perDay === null ? '' : m.perDay < 0 ? 'neg' : 'pos')}>{m.perDay === null ? '—' : `${fmt(m.perDay)} zł`}</b>
+            <PayReminders state={state} upd={upd} rates={R} today={today} />
           </div>
         ) : (
           <>
@@ -320,6 +321,7 @@ export default function App() {
             : `Доступ к ${BANK_NAME[x.bank as Bank] ?? x.bank} закончится через ${x.days} дн. — нужно будет заново войти в банк.`}
         </p>
       ))}
+      <PayReminders state={state} upd={upd} rates={R} today={today} />
 
       <section className="kpi">
         <div className="tile hero">
@@ -396,6 +398,7 @@ export default function App() {
                   <th>Следующий</th>
                   <th className="r">Цена</th>
                   <th>Оплачено</th>
+                  <th title="Сам не списывается: за 2 дня до срока сверху появится плашка «Оплатить»">Плачу сам</th>
                   <th />
                 </tr>
               </thead>
@@ -435,6 +438,14 @@ export default function App() {
                             if (!e.target.checked) s.subs[i].paidAmt = 0
                           })
                         }
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="checkbox"
+                        className="chk"
+                        checked={!!x.manual}
+                        onChange={e => upd(s => void (e.target.checked ? (s.subs[i].manual = true) : delete s.subs[i].manual))}
                       />
                     </td>
                     <td className="del">
@@ -1067,7 +1078,33 @@ function DaughterTab({ feed }: { feed: BankFeed | null }) {
 /** Дата следующего списания подписки: «7.11»; не списано в срок — красным. */
 function DueLabel({ x, state, today }: { x: State['subs'][number]; state: State; today: Date }) {
   const d = nextDue(x, state, today)
+  if (x.manual)
+    return !x.paid && d.date < startOfDay(today) ? <span className="overdue">до {dm(d.date)} — не оплачено</span> : <span className="muted">до {dm(d.date)}</span>
   return d.overdue ? <span className="overdue">{dm(d.date)} — не списано</span> : <span className="muted">{dm(d.date)}</span>
+}
+
+/** Плашка «Оплатить»: подписки, которые платятся вручную, — за 2 дня до срока и пока не оплачены. «Заплатил» ставит галочку. */
+function PayReminders({ state, upd, rates, today }: { state: State; upd: (f: (s: State) => void) => void; rates: Rates; today: Date }) {
+  const list = dueReminders(state, today)
+  if (!list.length) return null
+  return (
+    <div className="paydue">
+      <b className="payhead">Оплатить</b>
+      {list.map(({ i, date, late }) => {
+        const x = state.subs[i]
+        return (
+          <div key={x.id} className={'payrow' + (late ? ' late' : '')}>
+            <span className="paywhen">{late ? `просрочено, срок ${dm(date)}` : `до ${dm(date)}`}</span>
+            <span className="payname">{x.name}</span>
+            <b className="paysum">{fmt(subPln(x, rates))} zł</b>
+            <button className="add paybtn" onClick={() => upd(s => void (s.subs[i].paid = true))}>
+              Заплатил
+            </button>
+          </div>
+        )
+      })}
+    </div>
+  )
 }
 
 /** Подписки на телефоне: полное название, под ним дата следующего списания и цена; нажатие — правка. */

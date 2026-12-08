@@ -204,3 +204,15 @@ footer { margin-top: 18px; color: var(--muted); }
 .phonesum.neg { color: #ff9a9a; }
 .app.phone .phonelink { color: var(--muted); font-size: 13px; position: relative; z-index: 1; }
 .app.phone .card { width: 100%; position: relative; z-index: 1; }
+
+/* Плашка «Оплатить»: подписки, которые платятся вручную, за 2 дня до срока. */
+.paydue { margin: 0 210px 14px 0; padding: 10px 12px; background: var(--paper); border: 2px solid var(--ink); border-left: 8px solid var(--red2); display: grid; gap: 6px; }
+.payhead { font-family: var(--head); text-transform: uppercase; letter-spacing: 0.08em; }
+.payrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.paywhen { color: var(--muted); white-space: nowrap; min-width: 70px; }
+.payrow.late .paywhen { color: var(--red2); font-weight: 600; }
+.payname { flex: 1; min-width: 140px; }
+.paysum { white-space: nowrap; }
+.payrow button.paybtn { margin-top: 0; }
+@media (max-width: 1200px) { .paydue { margin-right: 0; } }
+.app.phone .paydue { margin: 26px 0 0; width: min(100%, 420px); text-align: left; }
