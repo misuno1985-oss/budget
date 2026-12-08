@@ -216,3 +216,11 @@ footer { margin-top: 18px; color: var(--muted); }
 .payrow button.paybtn { margin-top: 0; }
 @media (max-width: 1200px) { .paydue { margin-right: 0; } }
 .app.phone .paydue { margin: 26px 0 0; width: min(100%, 420px); text-align: left; }
+
+/* Счёт подписки: PKO — синим, Revolut — чёрным. */
+select.subbank { height: 30px; padding: 0 4px; font-size: 13px; font-weight: 600; }
+select.subbank.pko { color: #0b3b8c; }
+select.subbank.revolut { color: var(--ink); }
+.paybank { margin-left: 8px; font-size: 12px; font-weight: 600; padding: 1px 6px; border: 1.5px solid currentColor; }
+.paybank.pko { color: #0b3b8c; }
+.paybank.revolut { color: var(--ink); }

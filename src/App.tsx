@@ -397,6 +397,7 @@ export default function App() {
                   <th>День</th>
                   <th>Следующий</th>
                   <th className="r">Цена</th>
+                  <th>Счёт</th>
                   <th>Оплачено</th>
                   <th title="Сам не списывается: за 2 дня до срока сверху появится плашка «Оплатить»">Плачу сам</th>
                   <th />
@@ -429,6 +430,17 @@ export default function App() {
                           оплачено {fmt(x.paidAmt ?? 0)} из {fmt(subPln(x, R))}
                         </div>
                       )}
+                    </td>
+                    <td>
+                      <select
+                        className={'subbank' + (x.bank ? ' ' + x.bank : '')}
+                        value={x.bank ?? ''}
+                        onChange={e => upd(s => void (e.target.value ? (s.subs[i].bank = e.target.value as Bank) : delete s.subs[i].bank))}
+                      >
+                        <option value="">—</option>
+                        <option value="pko">PKO</option>
+                        <option value="revolut">Revolut</option>
+                      </select>
                     </td>
                     <td>
                       <input type="checkbox" className="chk" checked={x.paid} onChange={e =>
@@ -1095,7 +1107,10 @@ function PayReminders({ state, upd, rates, today }: { state: State; upd: (f: (s:
         return (
           <div key={x.id} className={'payrow' + (late ? ' late' : '')}>
             <span className="paywhen">{late ? `просрочено, срок ${dm(date)}` : `до ${dm(date)}`}</span>
-            <span className="payname">{x.name}</span>
+            <span className="payname">
+              {x.name}
+              {x.bank && <span className={'paybank ' + x.bank}>{BANK_NAME[x.bank]}</span>}
+            </span>
             <b className="paysum">{fmt(subPln(x, rates))} zł</b>
             <button className="add paybtn" onClick={() => upd(s => void (s.subs[i].paid = true))}>
               Заплатил
