@@ -36,6 +36,10 @@ function cachedFeed(): BankFeed | null {
     return null
   }
 }
+/** Списки по датам: новые сверху, старые внизу (при равной дате — добавленное позже выше). Возвращает [элемент, индекс в массиве]. */
+const newestFirst = <T,>(xs: T[], date: (x: T) => string | undefined): [T, number][] =>
+  xs.map((x, i) => [x, i] as [T, number]).sort(([a, i], [b, j]) => (date(b) ?? '').localeCompare(date(a) ?? '') || j - i)
+
 const ruDay = (d: string) => d.slice(0, 10).split('-').reverse().join('.')
 
 const ruDate = (iso: string) => new Date(iso).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
@@ -595,9 +599,8 @@ export default function App() {
                         <Num width={52} money={false} value={col.rate} onChange={v => upd(s => void (s.tax.columns[ci].rate = v))} /> %
                       </span>
                     </div>
-                    {[...col.items]
-                      .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))
-                      .map(it => (
+                    {newestFirst(col.items, it => it.date)
+                      .map(([it]) => (
                         <TaxItemRow
                           key={it.id}
                           it={it}
@@ -629,7 +632,7 @@ export default function App() {
             </h3>
             <table className="rows">
               <tbody>
-                {state.tax.payments.map((p, i) => (
+                {newestFirst(state.tax.payments, p => p.date).map(([p, i]) => (
                   <tr key={p.id}>
                     <td>
                       <input type="date" value={p.date} onChange={e => upd(s => void (s.tax.payments[i].date = e.target.value))} />
@@ -698,7 +701,7 @@ export default function App() {
           <div className="card wide">
             <h3>История оплат</h3>
             <div className="mob">
-              {state.rent.map((p, i) => (
+              {newestFirst(state.rent, p => p.date).map(([p, i]) => (
                 <RentCard key={p.id} p={p} i={i} upd={upd} />
               ))}
             </div>
@@ -714,7 +717,7 @@ export default function App() {
                 </tr>
               </thead>
               <tbody>
-                {state.rent.map((p, i) => (
+                {newestFirst(state.rent, p => p.date).map(([p, i]) => (
                   <tr key={p.id}>
                     <td>
                       <input type="date" value={p.date} onChange={e => upd(s => void (s.rent[i].date = e.target.value))} />
