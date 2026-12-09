@@ -570,6 +570,27 @@ describe('дата следующего списания подписки', () =
     s.subs[0].paid = true
     expect(dueReminders(s, new Date(2026, 10, 20)).map(x => s.subs[x.i].id)).toEqual(['c'])
   })
+  it('карты и готувка: расходы по факту, подписки — все и остаток', async () => {
+    const { payTotals } = await import('./calc')
+    const s = st()
+    s.expenses = [
+      { id: 'e1', name: 'А', amt: { v: 100, cur: 'PLN' }, plan: 500, pay: 'pko' },
+      { id: 'e2', name: 'Б', amt: { v: 40, cur: 'PLN' }, pay: 'revolut' },
+      { id: 'e3', name: 'В', amt: { v: 30, cur: 'PLN' }, plan: 300, pay: 'cash' },
+      { id: 'e4', name: 'Г', amt: { v: 7, cur: 'PLN' } },
+    ]
+    s.subs = [
+      { id: 'a', name: 'A', day: 1, price: 10, paid: true, bank: 'pko' },
+      { id: 'b', name: 'B', day: 2, price: 20, paid: false, bank: 'revolut' },
+      { id: 'c', name: 'C', day: 3, price: 5, paid: false, bank: 'cash' },
+      { id: 'd', name: 'D', day: 4, price: 2, paid: false },
+    ]
+    const t = payTotals(s, rates)
+    expect(t.exp).toEqual({ card: 140, cash: 30, none: 7 })
+    expect(t.subsAll).toEqual({ card: 30, cash: 5, none: 2 })
+    expect(t.subsLeft).toEqual({ card: 20, cash: 5, none: 2 })
+    expect(t.total).toEqual({ card: 170, cash: 35, none: 9 })
+  })
   it('списали на день раньше — подписка переезжает на этот день; отмена возвращает', async () => {
     const { ingest, undoOp } = await import('./state')
     let s = sample()

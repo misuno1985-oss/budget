@@ -230,3 +230,17 @@ select.subbank.cash { color: #6b4e12; }
 /* Окно уже 1300 px: карточки одна под другой, чтобы в расходах хватало места на «чем», план и факт. */
 @media (max-width: 1300px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 .paybank.cash { color: #6b4e12; }
+
+/* Карты и готувка: два блока над расходами, строки под итогами расходов и подписок. */
+.cardhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+.cardhead h3 { margin-top: 4px; }
+.paytiles { display: flex; gap: 8px; }
+.paytile { border: 2px solid var(--ink); background: var(--paper); padding: 5px 10px; min-width: 112px; text-align: right; }
+.paytile p { margin: 0; font-family: var(--head); text-transform: uppercase; letter-spacing: 0.06em; font-size: 12px; text-align: left; }
+.paytile b { display: block; font-family: var(--head); font-size: 22px; line-height: 1.15; white-space: nowrap; font-variant-numeric: tabular-nums; color: #0b3b8c; }
+.paytile.cash b { color: #6b4e12; }
+.paytile span { display: block; font-size: 11px; color: var(--muted); text-align: left; }
+.paysplit { margin-top: 4px; }
+.paysplit > div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: 14px; }
+.paysplit b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.subsplit { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 4px; }

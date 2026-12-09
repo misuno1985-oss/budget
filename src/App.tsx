@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { capital, cycleStart, dm, dueReminders, itemPln, month, nextDue, parseDate, prepaidLeft, startOfDay, subOrder, subPln, tax } from './calc'
+import { capital, cycleStart, dm, dueReminders, itemPln, month, nextDue, parseDate, payTotals, prepaidLeft, startOfDay, subOrder, subPln, tax, type PaySplit } from './calc'
 import { loadBank, loadData, triggerBank, loadSettings, saveData, saveSettings, type Settings } from './github'
 import { cachedRates, fetchRates, nbpRateBefore, type RatesInfo } from './rates'
 import { bookedLabel } from './autobook'
@@ -238,6 +238,7 @@ export default function App() {
   const m = month(state, R, today)
   const c = capital(state, R, today)
   const t = tax(state)
+  const pt = payTotals(state, R)
   const unknown = state.ops.filter(o => o.status === 'unknown').length
   const expiring = sessionDaysLeft(feed).filter(x => x.days < 14)
   const staleHours = feed ? Math.floor((today.getTime() - Date.parse(feed.fetchedAt)) / 36e5) : 0
@@ -371,7 +372,21 @@ export default function App() {
             </div>
           </div>
           <div className="card">
-            <h3>Расходы</h3>
+            <div className="cardhead">
+              <h3>Расходы</h3>
+              <div className="paytiles" title="Факт расходов плюс все подписки за месяц">
+                <div className="paytile">
+                  <p>С карт</p>
+                  <b>{fmt(pt.total.card)}</b>
+                  <span>расходы + подписки</span>
+                </div>
+                <div className="paytile cash">
+                  <p>Готувкой</p>
+                  <b>{fmt(pt.total.cash)}</b>
+                  <span>расходы + подписки</span>
+                </div>
+              </div>
+            </div>
             <Rows rows={state.expenses} rates={R} withPlan withPay onChange={r => upd(s => void (s.expenses = r))} />
             <div className="star">
               <span>Подписки (осталось)</span>
@@ -385,6 +400,7 @@ export default function App() {
               <span>Всего</span>
               <b>{fmt(m.expense)}</b>
             </div>
+            <PaySplitLines title="Расходы по факту" x={pt.exp} />
             <p className="muted small">План в остаток не входит — впишите факт, когда заплатите.</p>
           </div>
           <div className="card wide">
@@ -479,6 +495,28 @@ export default function App() {
               <span>
                 Все подписки: <b>{fmt(state.subs.reduce((a, x) => a + subPln(x, R), 0))}</b> · осталось списать: <b>{fmt(m.subs)}</b>
               </span>
+            </div>
+            <div className="paysplit subsplit">
+              <div>
+                <span>С карт (PKO + Revolut)</span>
+                <span>
+                  всего <b>{fmt(pt.subsAll.card)}</b> · осталось <b>{fmt(pt.subsLeft.card)}</b>
+                </span>
+              </div>
+              <div>
+                <span>Готувкой</span>
+                <span>
+                  всего <b>{fmt(pt.subsAll.cash)}</b> · осталось <b>{fmt(pt.subsLeft.cash)}</b>
+                </span>
+              </div>
+              {pt.subsAll.none > 0 && (
+                <div className="muted">
+                  <span>Счёт не указан</span>
+                  <span>
+                    всего <b>{fmt(pt.subsAll.none)}</b> · осталось <b>{fmt(pt.subsLeft.none)}</b>
+                  </span>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -1096,6 +1134,28 @@ function DueLabel({ x, state, today }: { x: State['subs'][number]; state: State;
   if (x.manual)
     return !x.paid && d.date < startOfDay(today) ? <span className="overdue">до {dm(d.date)} — не оплачено</span> : <span className="muted">до {dm(d.date)}</span>
   return d.overdue ? <span className="overdue">{dm(d.date)} — не списано</span> : <span className="muted">{dm(d.date)}</span>
+}
+
+/** Под итогом расходов: сколько с карт (PKO + Revolut), сколько готувкой, сколько без счёта. */
+function PaySplitLines({ title, x }: { title: string; x: PaySplit }) {
+  return (
+    <div className="paysplit" title={title}>
+      <div>
+        <span>С карт (PKO + Revolut)</span>
+        <b>{fmt(x.card)}</b>
+      </div>
+      <div>
+        <span>Готувкой</span>
+        <b>{fmt(x.cash)}</b>
+      </div>
+      {x.none > 0 && (
+        <div className="muted">
+          <span>Счёт не указан</span>
+          <b>{fmt(x.none)}</b>
+        </div>
+      )}
+    </div>
+  )
 }
 
 /** Плашка «Оплатить»: подписки, которые платятся вручную, — за 2 дня до срока и пока не оплачены. «Заплатил» ставит галочку. */

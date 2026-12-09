@@ -1,4 +1,4 @@
-import type { Money, Rates, Row, State, Sub, TaxItem } from './types'
+import type { Money, Pay, Rates, Row, State, Sub, TaxItem } from './types'
 
 export const DAY = 864e5
 
@@ -28,6 +28,30 @@ export const subPln = (x: Sub, rates: Rates) => toPln({ v: x.price, cur: x.cur ?
 /** Сколько по подписке ещё не списано: цена минус уже оплаченные части. */
 export const subRemaining = (x: Sub, rates: Rates) => (x.paid ? 0 : Math.max(0, subPln(x, rates) - (x.paidAmt ?? 0)))
 export const subsLeft = (s: State, rates: Rates) => s.subs.reduce((a, x) => a + subRemaining(x, rates), 0)
+
+/** Суммы по способу оплаты: с карт (PKO и Revolut), готувкой и без указанного счёта. */
+export type PaySplit = { card: number; cash: number; none: number }
+const split = <T,>(xs: T[], pay: (x: T) => Pay | undefined, pln: (x: T) => number): PaySplit =>
+  xs.reduce(
+    (a, x) => {
+      const p = pay(x)
+      a[p === 'cash' ? 'cash' : p ? 'card' : 'none'] += pln(x)
+      return a
+    },
+    { card: 0, cash: 0, none: 0 },
+  )
+
+/**
+ * Карты и готувка: расходы — по факту; подписки — все за месяц и сколько ещё осталось списать;
+ * вместе — факт расходов плюс все подписки за месяц.
+ */
+export function payTotals(s: State, rates: Rates) {
+  const exp = split(s.expenses, r => r.pay, r => toPln(r.amt, rates))
+  const subsAll = split(s.subs, x => x.bank, x => subPln(x, rates))
+  const subsLeft = split(s.subs, x => x.bank, x => subRemaining(x, rates))
+  const add = (a: PaySplit, b: PaySplit): PaySplit => ({ card: a.card + b.card, cash: a.cash + b.cash, none: a.none + b.none })
+  return { exp, subsAll, subsLeft, total: add(exp, subsAll) }
+}
 
 export function month(s: State, rates: Rates, today: Date) {
   const income = sumRows(s.incomes, rates) + s.fromCapital
