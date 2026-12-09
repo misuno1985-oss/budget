@@ -244,3 +244,11 @@ select.subbank.cash { color: #6b4e12; }
 .paysplit > div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: 14px; }
 .paysplit b { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .subsplit { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 4px; }
+/* Итоги подписок: подпись слева, «всего» и «осталось списать» — столбцами, числа строго друг под другом. */
+.subsfoot { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; padding-top: 6px; }
+.subsfoot button.add { margin-top: 4px; }
+.substotals { display: grid; grid-template-columns: auto minmax(96px, auto) minmax(96px, auto); column-gap: 22px; row-gap: 4px; align-items: baseline; }
+.substotals > * { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.substotals .lbl { text-align: left; }
+.substotals .h { font-family: var(--head); text-transform: uppercase; letter-spacing: 0.06em; font-size: 12px; color: var(--muted); }
+.substotals .sep { border-top: 1px solid var(--line); padding-top: 4px; }

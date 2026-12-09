@@ -488,35 +488,31 @@ export default function App() {
                 ))}
               </tbody>
             </table>
-            <div className="row-between">
+            <div className="subsfoot">
               <button className="add" onClick={() => upd(s => void s.subs.push({ id: uid(), name: '', day: 1, price: 0, paid: false }))}>
                 + подписка
               </button>
-              <span>
-                Все подписки: <b>{fmt(state.subs.reduce((a, x) => a + subPln(x, R), 0))}</b> · осталось списать: <b>{fmt(m.subs)}</b>
-              </span>
-            </div>
-            <div className="paysplit subsplit">
-              <div>
-                <span>С карт (PKO + Revolut)</span>
-                <span>
-                  всего <b>{fmt(pt.subsAll.card)}</b> · осталось <b>{fmt(pt.subsLeft.card)}</b>
-                </span>
+              <div className="substotals">
+                <span />
+                <span className="h">всего</span>
+                <span className="h">осталось списать</span>
+                <span className="lbl">Все подписки</span>
+                <b>{fmt(state.subs.reduce((a, x) => a + subPln(x, R), 0))}</b>
+                <b>{fmt(m.subs)}</b>
+                <span className="lbl sep">С карт (PKO + Revolut)</span>
+                <b className="sep">{fmt(pt.subsAll.card)}</b>
+                <b className="sep">{fmt(pt.subsLeft.card)}</b>
+                <span className="lbl">Готувкой</span>
+                <b>{fmt(pt.subsAll.cash)}</b>
+                <b>{fmt(pt.subsLeft.cash)}</b>
+                {pt.subsAll.none > 0 && (
+                  <>
+                    <span className="lbl muted">Счёт не указан</span>
+                    <b className="muted">{fmt(pt.subsAll.none)}</b>
+                    <b className="muted">{fmt(pt.subsLeft.none)}</b>
+                  </>
+                )}
               </div>
-              <div>
-                <span>Готувкой</span>
-                <span>
-                  всего <b>{fmt(pt.subsAll.cash)}</b> · осталось <b>{fmt(pt.subsLeft.cash)}</b>
-                </span>
-              </div>
-              {pt.subsAll.none > 0 && (
-                <div className="muted">
-                  <span>Счёт не указан</span>
-                  <span>
-                    всего <b>{fmt(pt.subsAll.none)}</b> · осталось <b>{fmt(pt.subsLeft.none)}</b>
-                  </span>
-                </div>
-              )}
             </div>
           </div>
         </div>
