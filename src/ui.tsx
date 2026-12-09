@@ -275,15 +275,27 @@ export function Rows({
                 <td className="r">
                   <span className="plancell">
                     <Num className="num plan" width={86} value={r.plan ?? 0} onChange={plan => set(i, { plan })} />
-                    <button
-                      className="tofact"
-                      title="Перенести план в факт"
-                      aria-label="Перенести план в факт"
-                      disabled={!r.plan || (r.amt.cur === 'PLN' && r.amt.v === r.plan)}
-                      onClick={() => set(i, { amt: { v: r.plan ?? 0, cur: 'PLN' } })}
-                    >
-                      →
-                    </button>
+                    {r.amt.v ? (
+                      <button
+                        className="tofact back"
+                        title="Убрать факт (план остаётся)"
+                        aria-label="Убрать факт, план остаётся"
+                        disabled={!r.plan}
+                        onClick={() => set(i, { amt: { ...r.amt, v: 0 } })}
+                      >
+                        ←
+                      </button>
+                    ) : (
+                      <button
+                        className="tofact"
+                        title="Перенести план в факт"
+                        aria-label="Перенести план в факт"
+                        disabled={!r.plan}
+                        onClick={() => set(i, { amt: { v: r.plan ?? 0, cur: 'PLN' } })}
+                      >
+                        →
+                      </button>
+                    )}
                   </span>
                 </td>
               )}
