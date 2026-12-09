@@ -202,7 +202,7 @@ export function Rows({
             <tr>
               <th />
               <th />
-              {withPay && <th>чем</th>}
+              {withPay && <th>Счёт</th>}
               <th className="r">план</th>
               <th className="r">факт</th>
               <th />
@@ -256,7 +256,7 @@ export function Rows({
                   <select
                     className={'subbank' + (r.pay ? ' ' + r.pay : '')}
                     value={r.pay ?? ''}
-                    title="Чем платится"
+                    title="С какого счёта платится"
                     onChange={e => {
                       const { pay: _, ...rest } = r
                       onChange(rows.map((x, j) => (j === i ? (e.target.value ? { ...rest, pay: e.target.value as Pay } : rest) : x)))
