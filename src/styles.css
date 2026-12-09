@@ -229,3 +229,4 @@ select.subbank.cash { color: #6b4e12; }
 .rows td .nmcell { min-width: 96px; }
 /* Окно уже 1300 px: карточки одна под другой, чтобы в расходах хватало места на «чем», план и факт. */
 @media (max-width: 1300px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.paybank.cash { color: #6b4e12; }

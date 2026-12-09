@@ -8,7 +8,7 @@ import { Background } from './Background'
 import { mainAccount, reconcile, sessionDaysLeft, txLabel } from './bank'
 import { addManual, applyOp, emptyState, findAutoTwin, migrate, removeManual, setPayday, uid, undoNewCycle, undoOp, unmatch } from './state'
 import type { Bank, BankFeed, Op, Rates, State, TaxItem } from './types'
-import { CUR_SIGN } from './types'
+import { CUR_SIGN, PAY_NAME, type Pay } from './types'
 import { buildGrid, sheetBody } from './sheet'
 import { createSpreadsheet, googleToken } from './gsheet'
 import { type StatementBank } from './statement'
@@ -435,11 +435,14 @@ export default function App() {
                       <select
                         className={'subbank' + (x.bank ? ' ' + x.bank : '')}
                         value={x.bank ?? ''}
-                        onChange={e => upd(s => void (e.target.value ? (s.subs[i].bank = e.target.value as Bank) : delete s.subs[i].bank))}
+                        onChange={e => upd(s => void (e.target.value ? (s.subs[i].bank = e.target.value as Pay) : delete s.subs[i].bank))}
                       >
                         <option value="">—</option>
-                        <option value="pko">PKO</option>
-                        <option value="revolut">Revolut</option>
+                        {(Object.keys(PAY_NAME) as Pay[]).map(p => (
+                          <option key={p} value={p}>
+                            {PAY_NAME[p]}
+                          </option>
+                        ))}
                       </select>
                     </td>
                     <td>
@@ -1109,7 +1112,7 @@ function PayReminders({ state, upd, rates, today }: { state: State; upd: (f: (s:
             <span className="paywhen">{late ? `просрочено, срок ${dm(date)}` : `до ${dm(date)}`}</span>
             <span className="payname">
               {x.name}
-              {x.bank && <span className={'paybank ' + x.bank}>{BANK_NAME[x.bank]}</span>}
+              {x.bank && <span className={'paybank ' + x.bank}>{PAY_NAME[x.bank]}</span>}
             </span>
             <b className="paysum">{fmt(subPln(x, rates))} zł</b>
             <button className="add paybtn" onClick={() => upd(s => void (s.subs[i].paid = true))}>
