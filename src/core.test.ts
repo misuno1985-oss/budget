@@ -504,6 +504,24 @@ describe('сверка с выпиской банка', () => {
     expect(reconcile(s2, f, rates)).toBe(s2)
   })
 
+  it('ручная запись, которую банк ещё не провёл, не пропадает при новой выписке; проведённая — не списывается дважды', async () => {
+    const { addManual } = await import('./state')
+    const { reconcile } = await import('./bank')
+    let s = sample()
+    s.bankLinks = { pko: 'a', revolut: 'b' }
+    s.bankSync = { since: '2026-11-01', start: '2026-11-01', fetchedAt: '' }
+    addManual(s, 'pko', -1, 40, 'перевод в воскресенье', rates, '2026-11-08T12:00:00Z')
+    expect(s.incomes[0].amt.v).toBe(110)
+    // Выписка в тот же день, позже записи: банк перевод ещё не провёл, остаток прежний.
+    s = reconcile(s, feedOf('2026-11-08T16:00:00Z', 150, []), rates)
+    expect(s.incomes[0].amt.v).toBe(110)
+    // В понедельник банк провёл: запись совпала с операцией, остаток — как в банке.
+    s = reconcile(s, feedOf('2026-11-09T16:00:00Z', 110, [t('X', '2026-11-09', 40, -1, 'Przelew')]), rates)
+    expect(s.ops.find(o => o.amount === 40)!.bankTx).toBe('X')
+    expect(s.ops.filter(o => o.amount === 40)).toHaveLength(1)
+    expect(s.incomes[0].amt.v).toBe(110)
+  })
+
   it('прошлое до подключения не добавляется, с дня подключения — добавляется; остаток выравнивается', async () => {
     const { reconcile } = await import('./bank')
     const s = sample()

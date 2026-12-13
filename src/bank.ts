@@ -69,18 +69,21 @@ function syncAccount(s: State, bank: Bank, acc: BankAccount, since: string, rate
     s.ops.push(added)
   }
 
-  // Остаток — как в банке на момент выписки плюс уведомления, пришедшие уже после неё.
+  // Остаток — как в банке на момент выписки плюс записи, которых в выписке ещё нет: пришедшие после неё
+  // и ручные, которые банк пока не провёл (перевод в воскресенье PKO проводит в понедельник; ждём до 7 дней, как findOp).
   const row = [...s.incomes, ...s.assets].find(r => r.id === s.bankLinks[bank])
   if (row && row.amt.cur === 'PLN') {
+    const at = Date.parse(acc.at)
     const after = s.ops
-      .filter(o => o.bank === bank && o.status === 'applied' && !o.fromBank && !o.bankTx && o.pln && Date.parse(o.at) > Date.parse(acc.at))
+      .filter(o => o.bank === bank && o.status === 'applied' && !o.fromBank && !o.bankTx && o.pln)
+      .filter(o => Date.parse(o.at) > at || (o.manual && at - Date.parse(o.at) <= 7 * DAY))
       .reduce((a, o) => a + (o.pln ?? 0), 0)
     row.amt = { ...row.amt, v: round2(acc.available + after) }
   }
 }
 
 /** Учесть новую выписку банка: дописать пропущенные операции и выровнять остатки. Возвращает новое состояние. */
-const RULES = 4
+const RULES = 5
 const shift = (d: string, days: number) => new Date(Date.parse(d) + days * DAY).toISOString().slice(0, 10)
 
 export function reconcile(prev: State, feed: BankFeed, rates: Rates): State {
