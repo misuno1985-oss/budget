@@ -27,9 +27,24 @@ export function daysLeft(payday: string, today: Date): number {
 export const subPln = (x: Sub, rates: Rates) => toPln({ v: x.price, cur: x.cur ?? 'PLN' }, rates)
 /** Сколько по подписке платится в этом месяце: цена минус разовый вычет. */
 export const subMonth = (x: Sub, rates: Rates) => Math.max(0, subPln(x, rates) - (x.once ?? 0))
-/** Сколько по подписке ещё не списано: сумма этого месяца минус уже оплаченные части. */
-export const subRemaining = (x: Sub, rates: Rates) => (x.paid ? 0 : Math.max(0, subMonth(x, rates) - (x.paidAmt ?? 0)))
-export const subsLeft = (s: State, rates: Rates) => s.subs.reduce((a, x) => a + subRemaining(x, rates), 0)
+/**
+ * Сколько по подписке ещё не списано: сумма этого месяца минус уже оплаченные части.
+ * «Плачу сам» (если передан месяц бюджета) — цена за каждый неоплаченный срок до следующей зарплаты.
+ */
+export function subRemaining(x: Sub, rates: Rates, s?: State, today?: Date): number {
+  if (x.manual && s) {
+    const n = manualDues(x, s, today ?? new Date()).length
+    return Math.max(0, n * subPln(x, rates) - (n ? (x.once ?? 0) + (x.paidAmt ?? 0) : 0))
+  }
+  return x.paid ? 0 : Math.max(0, subMonth(x, rates) - (x.paidAmt ?? 0))
+}
+/** Сколько по подписке за весь месяц бюджета: «плачу сам» — за все его сроки (оплаченные тоже), остальные — как subMonth. */
+export function subCycle(x: Sub, rates: Rates, s: State, today: Date): number {
+  if (!x.manual) return subMonth(x, rates)
+  const n = manualDues({ ...x, paidUntil: undefined, paid: false }, s, today).length
+  return Math.max(0, n * subPln(x, rates) - (n ? x.once ?? 0 : 0))
+}
+export const subsLeft = (s: State, rates: Rates, today = new Date()) => s.subs.reduce((a, x) => a + subRemaining(x, rates, s, today), 0)
 
 /** Суммы по способу оплаты: с карт (PKO и Revolut), готувкой и без указанного счёта. */
 export type PaySplit = { card: number; cash: number; none: number }
@@ -47,17 +62,17 @@ const split = <T,>(xs: T[], pay: (x: T) => Pay | undefined, pln: (x: T) => numbe
  * Карты и готувка: расходы — по факту; подписки — все за месяц и сколько ещё осталось списать;
  * вместе — факт расходов плюс все подписки за месяц.
  */
-export function payTotals(s: State, rates: Rates) {
+export function payTotals(s: State, rates: Rates, today = new Date()) {
   const exp = split(s.expenses, r => r.pay, r => toPln(r.amt, rates))
-  const subsAll = split(s.subs, x => x.bank, x => subMonth(x, rates))
-  const subsLeft = split(s.subs, x => x.bank, x => subRemaining(x, rates))
+  const subsAll = split(s.subs, x => x.bank, x => subCycle(x, rates, s, today))
+  const subsLeft = split(s.subs, x => x.bank, x => subRemaining(x, rates, s, today))
   const add = (a: PaySplit, b: PaySplit): PaySplit => ({ card: a.card + b.card, cash: a.cash + b.cash, none: a.none + b.none })
   return { exp, subsAll, subsLeft, total: add(exp, subsAll) }
 }
 
 export function month(s: State, rates: Rates, today: Date) {
   const income = sumRows(s.incomes, rates) + s.fromCapital
-  const subs = subsLeft(s, rates)
+  const subs = subsLeft(s, rates, today)
   const expense = sumRows(s.expenses, rates) + subs + s.toCapital
   const rest = income - expense
   const days = daysLeft(s.payday, today)
@@ -108,7 +123,7 @@ export function capital(s: State, rates: Rates, today: Date) {
 }
 
 const daysIn = (y: number, m: number) => new Date(y, m + 1, 0).getDate()
-const onDay = (y: number, m: number, day: number) => new Date(y, m, Math.min(Math.max(1, day), daysIn(y, m)))
+export const onDay = (y: number, m: number, day: number) => new Date(y, m, Math.min(Math.max(1, day), daysIn(y, m)))
 
 /** Начало текущего месяца бюджета: прошлая дата поступления (или за месяц до следующей). */
 export function cycleStart(s: State, today: Date): Date {
@@ -134,6 +149,10 @@ export function subGrace(x: Sub, s: State): number {
  * уже оплачена — тот же день месяцем позже. Не оплачена, а день прошёл (с отсрочкой на проведение банком) — просрочка.
  */
 export function nextDue(x: Sub, s: State, today: Date): { date: Date; overdue: boolean } {
+  if (x.manual) {
+    const date = dueFrom(x.day, manualFrom(x, s, today))
+    return { date, overdue: date < startOfDay(today) }
+  }
   const st = cycleStart(s, today)
   let d = onDay(st.getFullYear(), st.getMonth(), x.day)
   if (d < st) d = onDay(st.getFullYear(), st.getMonth() + 1, x.day)
@@ -145,6 +164,50 @@ export function nextDue(x: Sub, s: State, today: Date): { date: Date; overdue: b
 /** За сколько дней до срока напоминать об оплате вручную. */
 export const REMIND_DAYS = 2
 
+/** Дата как 2026-12-12 (по местному времени). */
+export const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
+/** Первый срок с днём месяца `day`, не раньше `from`. */
+const dueFrom = (day: number, from: Date) => {
+  const d = onDay(from.getFullYear(), from.getMonth(), day)
+  return d < from ? onDay(from.getFullYear(), from.getMonth() + 1, day) : d
+}
+
+/**
+ * «Плачу сам»: с какой даты искать неоплаченный срок — с начала месяца бюджета или со дня после последнего оплаченного.
+ * Старая отметка `paid` без `paidUntil` значит: оплачен первый срок этого месяца бюджета.
+ */
+const manualUntil = (x: Sub, st: Date) => (x.paidUntil ? parseDate(x.paidUntil) : x.paid ? dueFrom(x.day, st) : null)
+function manualFrom(x: Sub, s: State, today: Date): Date {
+  const st = cycleStart(s, today)
+  const until = manualUntil(x, st)
+  if (!until) return st
+  const after = addDays(until, 1)
+  return after > st ? after : st
+}
+
+/** «Плачу сам»: все неоплаченные сроки до следующей зарплаты (в длинном месяце бюджета их бывает два). */
+export function manualDues(x: Sub, s: State, today: Date): Date[] {
+  const st = cycleStart(s, today)
+  const end = s.payday ? parseDate(s.payday) : onDay(st.getFullYear(), st.getMonth() + 1, st.getDate())
+  const out: Date[] = []
+  for (let d = dueFrom(x.day, manualFrom(x, s, today)); d < end && out.length < 3; d = onDay(d.getFullYear(), d.getMonth() + 1, x.day)) out.push(d)
+  return out
+}
+
+/**
+ * Галочка «оплачено»: у обычной подписки — за этот месяц; у «плачу сам» — оплачен последний срок,
+ * который уже наступил или наступит в ближайшие REMIND_DAYS дней.
+ */
+export function subPaid(x: Sub, s: State, today: Date): boolean {
+  if (!x.manual) return x.paid
+  const t = addDays(startOfDay(today), REMIND_DAYS)
+  let last = onDay(t.getFullYear(), t.getMonth(), x.day)
+  if (last > t) last = onDay(t.getFullYear(), t.getMonth() - 1, x.day)
+  const until = manualUntil(x, cycleStart(s, today))
+  return !!until && until >= last
+}
+
 /**
  * Что пора оплатить самому: подписки с отметкой «плачу сам», не оплаченные, срок через REMIND_DAYS дней или раньше
  * (прошедший срок тоже — «просрочено»). По сроку, ближайшие первыми.
@@ -153,7 +216,7 @@ export function dueReminders(s: State, today: Date): { i: number; date: Date; la
   const t = startOfDay(today)
   return s.subs
     .flatMap((x, i) => {
-      if (!x.manual || x.paid) return []
+      if (!x.manual || subPaid(x, s, today)) return []
       const { date } = nextDue(x, s, today)
       const from = new Date(date.getFullYear(), date.getMonth(), date.getDate() - REMIND_DAYS)
       return from <= t ? [{ i, date, late: date < t }] : []
@@ -164,7 +227,8 @@ export function dueReminders(s: State, today: Date): { i: number; date: Date; la
 /** Порядок подписок в списке: сначала неоплаченные по ближайшему сроку (просроченные — первыми), оплаченные — в самом низу. */
 export function subOrder(s: State, today: Date): number[] {
   const due = s.subs.map(x => nextDue(x, s, today).date.getTime())
-  return s.subs.map((_, i) => i).sort((a, b) => Number(s.subs[a].paid) - Number(s.subs[b].paid) || due[a] - due[b])
+  const paid = s.subs.map(x => Number(subPaid(x, s, today)))
+  return s.subs.map((_, i) => i).sort((a, b) => paid[a] - paid[b] || due[a] - due[b])
 }
 
 export const dm = (d: Date) => `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')}`

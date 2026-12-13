@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { capital, cycleStart, dm, dueReminders, itemPln, month, nextDue, parseDate, payTotals, prepaidLeft, startOfDay, subMonth, subOrder, subPln, subRemaining, tax, type PaySplit } from './calc'
+import { capital, cycleStart, dm, dueReminders, itemPln, manualDues, month, nextDue, parseDate, payTotals, prepaidLeft, startOfDay, subCycle, subMonth, subOrder, subPaid, subPln, subRemaining, tax, type PaySplit } from './calc'
 import { loadBank, loadData, triggerBank, loadSettings, saveData, saveSettings, type Settings } from './github'
 import { cachedRates, fetchRates, nbpRateBefore, type RatesInfo } from './rates'
 import { bookedLabel } from './autobook'
 import { brandsOf, KAS_LOGO } from './brands'
 import { Background } from './Background'
 import { mainAccount, reconcile, sessionDaysLeft, txLabel } from './bank'
-import { addManual, applyOp, emptyState, findAutoTwin, migrate, removeManual, setPayday, uid, undoNewCycle, undoOp, unmatch } from './state'
+import { addManual, applyOp, emptyState, findAutoTwin, migrate, removeManual, setPayday, setSubPaid, uid, undoNewCycle, undoOp, unmatch } from './state'
 import type { Bank, BankFeed, Op, Rates, State, TaxItem } from './types'
 import { CUR_SIGN, PAY_NAME, type Pay } from './types'
 import { buildGrid, sheetBody } from './sheet'
@@ -242,7 +242,7 @@ export default function App() {
   const m = month(state, R, today)
   const c = capital(state, R, today)
   const t = tax(state)
-  const pt = payTotals(state, R)
+  const pt = payTotals(state, R, today)
   const unknown = state.ops.filter(o => o.status === 'unknown').length
   const expiring = sessionDaysLeft(feed).filter(x => x.days < 14)
   const staleHours = feed ? Math.floor((today.getTime() - Date.parse(feed.fetchedAt)) / 36e5) : 0
@@ -432,7 +432,7 @@ export default function App() {
                     </td>
                   </tr>,
                   ...g.idx.map(i => [state.subs[i], i] as const).map(([x, i]) => (
-                  <tr key={x.id} className={x.paid ? 'paid' : ''}>
+                  <tr key={x.id} className={subPaid(x, state, today) ? 'paid' : ''}>
                     <td>
                       <div className="nmcell">
                         <Logos name={x.name} />
@@ -458,6 +458,9 @@ export default function App() {
                         </div>
                       )}
                       {!!x.once && <div className="conv">в этом месяце −{fmt(x.once)} → {fmt(subMonth(x, R))}</div>}
+                      {x.manual && manualDues(x, state, today).length > 1 && (
+                        <div className="conv">до зарплаты {manualDues(x, state, today).length} срока → {fmt(subRemaining(x, R, state, today))}</div>
+                      )}
                     </td>
                     <td>
                       <select
@@ -474,14 +477,7 @@ export default function App() {
                       </select>
                     </td>
                     <td>
-                      <input type="checkbox" className="chk" checked={x.paid} onChange={e =>
-                          upd(s => {
-                            s.subs[i].paid = e.target.checked
-                            // Сняли галочку — новый месяц, частичные оплаты обнуляются.
-                            if (!e.target.checked) s.subs[i].paidAmt = 0
-                          })
-                        }
-                      />
+                      <input type="checkbox" className="chk" checked={subPaid(x, state, today)} onChange={e => upd(s => setSubPaid(s, i, e.target.checked, today))} />
                     </td>
                     <td>
                       <input
@@ -510,7 +506,7 @@ export default function App() {
                 <span className="h">всего</span>
                 <span className="h">осталось списать</span>
                 <span className="lbl">Все подписки</span>
-                <b>{fmt(state.subs.reduce((a, x) => a + subMonth(x, R), 0))}</b>
+                <b>{fmt(state.subs.reduce((a, x) => a + subCycle(x, R, state, today), 0))}</b>
                 <b>{fmt(m.subs)}</b>
                 <span className="lbl sep">С карт (PKO + Revolut)</span>
                 <b className="sep">{fmt(pt.subsAll.card)}</b>
@@ -1149,7 +1145,7 @@ function subGroups(s: State, today: Date) {
 function DueLabel({ x, state, today }: { x: State['subs'][number]; state: State; today: Date }) {
   const d = nextDue(x, state, today)
   if (x.manual)
-    return !x.paid && d.date < startOfDay(today) ? <span className="overdue">до {dm(d.date)} — не оплачено</span> : <span className="muted">до {dm(d.date)}</span>
+    return !subPaid(x, state, today) && d.date < startOfDay(today) ? <span className="overdue">до {dm(d.date)} — не оплачено</span> : <span className="muted">до {dm(d.date)}</span>
   return d.overdue ? <span className="overdue">{dm(d.date)} — не списано</span> : <span className="muted">{dm(d.date)}</span>
 }
 
@@ -1191,8 +1187,8 @@ function PayReminders({ state, upd, rates, today }: { state: State; upd: (f: (s:
               {x.name}
               {x.bank && <span className={'paybank ' + x.bank}>{PAY_NAME[x.bank]}</span>}
             </span>
-            <b className="paysum">{fmt(subRemaining(x, rates))} zł</b>
-            <button className="add paybtn" onClick={() => upd(s => void (s.subs[i].paid = true))}>
+            <b className="paysum">{fmt(Math.max(0, subPln(x, rates) - (x.once ?? 0) - (x.paidAmt ?? 0)))} zł</b>
+            <button className="add paybtn" onClick={() => upd(s => setSubPaid(s, i, true, today))}>
               Заплатил
             </button>
           </div>
@@ -1211,7 +1207,7 @@ function SubsList({ state, upd, rates, today }: { state: State; upd: (f: (s: Sta
         const x = state.subs[i]
         const pln = subPln(x, rates)
         return (
-          <div key={x.id} className={'subrow' + (x.paid ? ' paid' : '')}>
+          <div key={x.id} className={'subrow' + (subPaid(x, state, today) ? ' paid' : '')}>
             <div className="subhead" onClick={() => setOpen(open === x.id ? null : x.id)}>
               <Logos name={x.name} />
               <div className="subtxt">
@@ -1226,14 +1222,9 @@ function SubsList({ state, upd, rates, today }: { state: State; upd: (f: (s: Sta
               <input
                 type="checkbox"
                 className="chk"
-                checked={x.paid}
+                checked={subPaid(x, state, today)}
                 onClick={e => e.stopPropagation()}
-                onChange={e =>
-                  upd(s => {
-                    s.subs[i].paid = e.target.checked
-                    if (!e.target.checked) s.subs[i].paidAmt = 0
-                  })
-                }
+                onChange={e => upd(s => setSubPaid(s, i, e.target.checked, today))}
               />
             </div>
             {open === x.id && (

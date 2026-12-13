@@ -1,6 +1,6 @@
 import { book, keepsBalance, unbook } from './autobook'
 import { merchantHit, RENAMES } from './brands'
-import { subRemaining, toPln } from './calc'
+import { isoDay, nextDue, onDay, parseDate, subRemaining, toPln } from './calc'
 import { parseNotification, splitComment } from './parse'
 import type { Op, Rates, State, Sub } from './types'
 
@@ -156,6 +156,26 @@ export function findAutoTwin(s: State, op: Op): Op | undefined {
 }
 
 /** Ручная операция: сразу меняет сумму на привязанном счёте и остаётся в истории. */
+/**
+ * Галочка «оплачено». Обычная подписка — за этот месяц. «Плачу сам» — за ближайший неоплаченный срок
+ * (снять — вернуть последний оплаченный срок в неоплаченные).
+ */
+export function setSubPaid(s: State, i: number, on: boolean, today = new Date()) {
+  const x = s.subs[i]
+  if (!x) return
+  if (!on) x.paidAmt = 0
+  if (!x.manual) {
+    x.paid = on
+    return
+  }
+  if (on) x.paidUntil = isoDay(nextDue(x, s, today).date)
+  else if (x.paidUntil) {
+    const p = parseDate(x.paidUntil)
+    x.paidUntil = isoDay(onDay(p.getFullYear(), p.getMonth() - 1, x.day))
+  }
+  x.paid = false
+}
+
 export function addManual(s: State, bank: Op['bank'], dir: 1 | -1, amount: number, note: string, rates: Rates, at = new Date().toISOString()): Op {
   const op: Op = { id: -Date.now(), at, bank, text: note, note, amount, cur: 'PLN', dir, status: 'unknown', manual: true }
   while (s.ops.some(o => o.id === op.id)) op.id--
