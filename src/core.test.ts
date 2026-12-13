@@ -351,6 +351,25 @@ describe('подписки и расходы: «плачу сам»', () => {
   })
 })
 
+describe('«плачу сам»: один раз за месяц бюджета', () => {
+  it('отметил — в остатке не считается до новой зарплаты, с новой зарплатой считается снова один раз', async () => {
+    const st = await import('./state')
+    const calc = await import('./calc')
+    const s = sample()
+    s.lastCycle = { at: '2026-12-11T10:00:00Z', payday: '2026-12-11', facts: [], subs: [] }
+    s.payday = '2027-01-14'
+    s.subs = [{ id: 'r', name: 'Жильё', day: 12, price: 1000, paid: false, manual: true }]
+    const t = new Date(2026, 11, 13)
+    expect(calc.month(s, rates, t).subs).toBe(1000)
+    s.subs[0].paid = true
+    expect(calc.month(s, rates, t).subs).toBe(0)
+    // Срок 12.01 до зарплаты 14.01 — но в этом месяце уже заплачено: ни в остатке, ни в напоминаниях.
+    expect(calc.dueReminders(s, new Date(2027, 0, 11))).toEqual([])
+    st.setPayday(s, '2027-02-15')
+    expect(calc.month(s, rates, new Date(2027, 0, 14)).subs).toBe(1000)
+  })
+})
+
 describe('уведомления сами разносятся по вкладкам', () => {
   async function setup() {
     const st = await import('./state')

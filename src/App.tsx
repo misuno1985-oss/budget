@@ -1141,13 +1141,15 @@ function DaughterTab({ feed }: { feed: BankFeed | null }) {
 function subGroups(s: State, today: Date) {
   const order = subOrder(s, today)
   return [
-    { key: 'manual', title: 'Плачу сам', hint: 'галочку «оплачено» ставлю сам', idx: order.filter(i => s.subs[i].manual) },
+    { key: 'manual', title: 'Плачу сам', hint: 'галочка «оплачено» — на этот месяц, до следующей зарплаты; ставлю сам', idx: order.filter(i => s.subs[i].manual) },
     { key: 'auto', title: 'Списываются сами', hint: 'галочка ставится по выписке банка', idx: order.filter(i => !s.subs[i].manual) },
   ].filter(g => g.idx.length > 0)
 }
 
 function DueLabel({ x, state, today }: { x: State['subs'][number]; state: State; today: Date }) {
   const d = nextDue(x, state, today)
+  // «Плачу сам»: оплачено в этом месяце бюджета — и всё, до следующей зарплаты дата не нужна.
+  if (x.manual && x.paid) return <span className="muted">оплачено</span>
   if (x.manual)
     return !x.paid && d.date < startOfDay(today) ? <span className="overdue">до {dm(d.date)} — не оплачено</span> : <span className="muted">до {dm(d.date)}</span>
   return d.overdue ? <span className="overdue">{dm(d.date)} — не списано</span> : <span className="muted">{dm(d.date)}</span>
