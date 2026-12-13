@@ -51,7 +51,7 @@ export function buildGrid(s: State, rates: Rates, today: Date): Grid {
   s.subs.forEach((x, i) => {
     const r = subTop + i
     put('L', r, { v: x.name })
-    const rest = subRemaining(x, rates, s, today)
+    const rest = subRemaining(x, rates)
     if (rest) put('M', r, { v: r2(rest) })
     put('N', r, { v: x.day, fill: GREEN })
     put('O', r, { v: r2(subPln(x, rates)) })

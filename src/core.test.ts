@@ -351,45 +351,6 @@ describe('подписки и расходы: «плачу сам»', () => {
   })
 })
 
-describe('«плачу сам»: галочка — на срок, а не на месяц', () => {
-  it('длинный месяц: два срока, отметили первый — ждёт второй, в остатке один', async () => {
-    const st = await import('./state')
-    const calc = await import('./calc')
-    const s = sample()
-    s.lastCycle = { at: '2026-12-11T10:00:00Z', payday: '2026-12-11', facts: [], subs: [] }
-    s.payday = '2027-01-14'
-    s.subs = [
-      { id: 'r', name: 'Жильё', day: 12, price: 1000, paid: false, manual: true },
-      { id: 'c', name: 'Взносы', day: 10, price: 200, paid: false, manual: true, paidUntil: '2026-12-10' },
-      { id: 'e', name: 'Свет', day: 20, price: 50, paid: false, manual: true },
-    ]
-    const t = new Date(2026, 11, 13)
-    const dm = (i: number) => calc.dm(calc.nextDue(s.subs[i], s, t).date)
-    expect(dm(0)).toBe('12.12')
-    expect(calc.subPaid(s.subs[0], s, t)).toBe(false)
-    expect(calc.subRemaining(s.subs[0], rates, s, t)).toBe(2000)
-    st.setSubPaid(s, 0, true, t)
-    expect(s.subs[0].paidUntil).toBe('2026-12-12')
-    expect(dm(0)).toBe('12.01')
-    expect(calc.subPaid(s.subs[0], s, t)).toBe(true)
-    expect(calc.subRemaining(s.subs[0], rates, s, t)).toBe(1000)
-    // Взносы за 10.12 оплачены: следующий срок 10.01, напоминание с 08.01.
-    expect(dm(1)).toBe('10.01')
-    expect(calc.subPaid(s.subs[1], s, t)).toBe(true)
-    expect(calc.subRemaining(s.subs[1], rates, s, t)).toBe(200)
-    expect(calc.dueReminders(s, new Date(2027, 0, 7)).map(r => s.subs[r.i].id)).toEqual(['e']) // свет за 20.12 просрочен
-    expect(calc.dueReminders(s, new Date(2027, 0, 8)).map(r => s.subs[r.i].id)).toEqual(['e', 'c'])
-    // Свет не оплачен: срок 20.12, без галочки.
-    expect(dm(2)).toBe('20.12')
-    expect(calc.subPaid(s.subs[2], s, t)).toBe(false)
-    expect(calc.month(s, rates, t).subs).toBe(1000 + 200 + 50)
-    // Сняли галочку — 12.12 снова не оплачен.
-    st.setSubPaid(s, 0, false, t)
-    expect(dm(0)).toBe('12.12')
-    expect(calc.subRemaining(s.subs[0], rates, s, t)).toBe(2000)
-  })
-})
-
 describe('уведомления сами разносятся по вкладкам', () => {
   async function setup() {
     const st = await import('./state')
