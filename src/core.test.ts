@@ -652,6 +652,10 @@ describe('дата следующего списания подписки', () =
     expect(t.subsAll).toEqual({ card: 30, cash: 5, none: 2 })
     expect(t.subsLeft).toEqual({ card: 20, cash: 5, none: 2 })
     expect(t.total).toEqual({ card: 170, cash: 35, none: 9 })
+    expect(t.left).toEqual({ card: 160, cash: 35, none: 9 })
+    const { onCards } = await import('./calc')
+    s.bankLinks = { pko: s.incomes[0].id, revolut: null }
+    expect(onCards(s, rates)).toBe(s.incomes[0].amt.v)
   })
   it('списали на день раньше — подписка переезжает на этот день; отмена возвращает', async () => {
     const { ingest, undoOp } = await import('./state')

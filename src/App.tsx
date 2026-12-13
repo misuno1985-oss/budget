@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { capital, cycleStart, dm, dueReminders, itemPln, month, nextDue, parseDate, payTotals, prepaidLeft, startOfDay, subMonth, subOrder, subPln, subRemaining, tax, type PaySplit } from './calc'
+import { capital, cycleStart, dm, dueReminders, itemPln, month, nextDue, onCards, parseDate, payTotals, prepaidLeft, startOfDay, subMonth, subOrder, subPln, subRemaining, tax, type PaySplit } from './calc'
 import { loadBank, loadData, triggerBank, loadSettings, saveData, saveSettings, type Settings } from './github'
 import { cachedRates, fetchRates, nbpRateBefore, type RatesInfo } from './rates'
 import { bookedLabel } from './autobook'
@@ -364,7 +364,16 @@ export default function App() {
       {tab === 'Месяц' && (
         <div className="grid">
           <div className="card">
-            <h3>Доходы</h3>
+            <div className="cardhead">
+              <h3>Доходы</h3>
+              <div className="paytiles" title="Сколько сейчас на картах: PKO + Revolut">
+                <div className="paytile">
+                  <p>На картах</p>
+                  <b>{fmt(onCards(state, R))}</b>
+                  <span>PKO + Revolut</span>
+                </div>
+              </div>
+            </div>
             <Rows rows={state.incomes} rates={R} onChange={r => upd(s => void (s.incomes = r))} extra={r => <BankTag s={state} id={r.id} />} />
             <div className="star">
               <span>Взял из капитала*</span>
@@ -378,16 +387,16 @@ export default function App() {
           <div className="card">
             <div className="cardhead">
               <h3>Расходы</h3>
-              <div className="paytiles" title="Факт расходов плюс все подписки за месяц">
+              <div className="paytiles" title="Сколько ещё уйдёт до зарплаты: факт расходов плюс то, что осталось списать по подпискам и «плачу сам»">
                 <div className="paytile">
                   <p>С карт</p>
-                  <b>{fmt(pt.total.card)}</b>
-                  <span>расходы + подписки</span>
+                  <b>{fmt(pt.left.card)}</b>
+                  <span>осталось списать</span>
                 </div>
                 <div className="paytile cash">
                   <p>Готувкой</p>
-                  <b>{fmt(pt.total.cash)}</b>
-                  <span>расходы + подписки</span>
+                  <b>{fmt(pt.left.cash)}</b>
+                  <span>осталось списать</span>
                 </div>
               </div>
             </div>

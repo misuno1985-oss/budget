@@ -52,7 +52,14 @@ export function payTotals(s: State, rates: Rates) {
   const subsAll = split(s.subs, x => x.bank, x => subMonth(x, rates))
   const subsLeft = split(s.subs, x => x.bank, x => subRemaining(x, rates))
   const add = (a: PaySplit, b: PaySplit): PaySplit => ({ card: a.card + b.card, cash: a.cash + b.cash, none: a.none + b.none })
-  return { exp, subsAll, subsLeft, total: add(exp, subsAll) }
+  // Сколько ещё уйдёт: факт расходов плюс то, что осталось списать по подпискам и «плачу сам» (как в «Всего» расходов).
+  return { exp, subsAll, subsLeft, total: add(exp, subsAll), left: add(exp, subsLeft) }
+}
+
+/** Сколько сейчас на картах: строки доходов, привязанные к PKO и Revolut. */
+export function onCards(s: State, rates: Rates): number {
+  const ids = [s.bankLinks.pko, s.bankLinks.revolut].filter(Boolean)
+  return s.incomes.filter(r => ids.includes(r.id)).reduce((a, r) => a + toPln(r.amt, rates), 0)
 }
 
 export function month(s: State, rates: Rates, today: Date) {
