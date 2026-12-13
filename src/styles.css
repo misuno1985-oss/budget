@@ -258,3 +258,8 @@ button.tofact { border: 2px solid var(--ink); background: var(--paper); color: v
 button.tofact:hover:not(:disabled) { background: var(--ink); color: var(--paper); }
 button.tofact:disabled { opacity: 0.25; cursor: default; }
 @media (max-width: 760px) { button.tofact { width: 32px; height: 32px; } }
+/* Подписки и расходы: заголовки блоков «Плачу сам» и «Списываются сами». */
+tr.subsec td { padding: 14px 0 4px; font-family: var(--head); text-transform: uppercase; letter-spacing: 0.06em; font-size: 13px; font-weight: 700; border-bottom: 2px solid var(--ink); }
+tr.subsec td .muted { font-family: var(--body, inherit); text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 12px; }
+tr.subsec:first-child td { padding-top: 4px; }
+.sublist .subsec { margin: 12px 0 4px; font-family: var(--head); text-transform: uppercase; letter-spacing: 0.06em; font-size: 13px; font-weight: 700; border-bottom: 2px solid var(--ink); }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { capital, cycleStart, dm, dueReminders, itemPln, month, nextDue, parseDate, payTotals, prepaidLeft, startOfDay, subOrder, subPln, tax, type PaySplit } from './calc'
+import { capital, cycleStart, dm, dueReminders, itemPln, month, nextDue, parseDate, payTotals, prepaidLeft, startOfDay, subMonth, subOrder, subPln, subRemaining, tax, type PaySplit } from './calc'
 import { loadBank, loadData, triggerBank, loadSettings, saveData, saveSettings, type Settings } from './github'
 import { cachedRates, fetchRates, nbpRateBefore, type RatesInfo } from './rates'
 import { bookedLabel } from './autobook'
@@ -393,7 +393,7 @@ export default function App() {
             </div>
             <Rows rows={state.expenses} rates={R} withPlan withPay onChange={r => upd(s => void (s.expenses = r))} />
             <div className="star">
-              <span>Подписки (осталось)</span>
+              <span>Подписки и расходы (осталось)</span>
               <b>{fmt(m.subs)}</b>
             </div>
             <div className="star">
@@ -408,7 +408,7 @@ export default function App() {
             <p className="muted small">План в остаток не входит — впишите факт, когда заплатите.</p>
           </div>
           <div className="card wide">
-            <h3>Подписки</h3>
+            <h3>Подписки и расходы</h3>
             <SubsList state={state} upd={upd} rates={R} today={today} />
             <table className="rows subs desk">
               <thead>
@@ -419,12 +419,19 @@ export default function App() {
                   <th className="r">Цена</th>
                   <th>Счёт</th>
                   <th>Оплачено</th>
-                  <th title="Сам не списывается: за 2 дня до срока сверху появится плашка «Оплатить»">Плачу сам</th>
+                  <th title="Сам не списывается: строка уходит в блок «Плачу сам», за 2 дня до срока сверху появится плашка «Оплатить»">Плачу сам</th>
                   <th />
                 </tr>
               </thead>
               <tbody>
-                {subOrder(state, today).map(i => [state.subs[i], i] as const).map(([x, i]) => (
+                {subGroups(state, today).flatMap(g => [
+                  <tr key={'h-' + g.key} className="subsec">
+                    <td colSpan={8}>
+                      {g.title}
+                      <span className="muted"> · {g.hint}</span>
+                    </td>
+                  </tr>,
+                  ...g.idx.map(i => [state.subs[i], i] as const).map(([x, i]) => (
                   <tr key={x.id} className={x.paid ? 'paid' : ''}>
                     <td>
                       <div className="nmcell">
@@ -450,6 +457,7 @@ export default function App() {
                           оплачено {fmt(x.paidAmt ?? 0)} из {fmt(subPln(x, R))}
                         </div>
                       )}
+                      {!!x.once && <div className="conv">в этом месяце −{fmt(x.once)} → {fmt(subMonth(x, R))}</div>}
                     </td>
                     <td>
                       <select
@@ -489,7 +497,8 @@ export default function App() {
                       </button>
                     </td>
                   </tr>
-                ))}
+                  )),
+                ])}
               </tbody>
             </table>
             <div className="subsfoot">
@@ -501,7 +510,7 @@ export default function App() {
                 <span className="h">всего</span>
                 <span className="h">осталось списать</span>
                 <span className="lbl">Все подписки</span>
-                <b>{fmt(state.subs.reduce((a, x) => a + subPln(x, R), 0))}</b>
+                <b>{fmt(state.subs.reduce((a, x) => a + subMonth(x, R), 0))}</b>
                 <b>{fmt(m.subs)}</b>
                 <span className="lbl sep">С карт (PKO + Revolut)</span>
                 <b className="sep">{fmt(pt.subsAll.card)}</b>
@@ -1128,6 +1137,15 @@ function DaughterTab({ feed }: { feed: BankFeed | null }) {
 }
 
 /** Дата следующего списания подписки: «7.11»; не списано в срок — красным. */
+/** Подписки и расходы двумя блоками: сверху «Плачу сам» (ручные платежи), ниже — то, что списывается само. Внутри — по ближайшей дате. */
+function subGroups(s: State, today: Date) {
+  const order = subOrder(s, today)
+  return [
+    { key: 'manual', title: 'Плачу сам', hint: 'галочку «оплачено» ставлю сам', idx: order.filter(i => s.subs[i].manual) },
+    { key: 'auto', title: 'Списываются сами', hint: 'галочка ставится по выписке банка', idx: order.filter(i => !s.subs[i].manual) },
+  ].filter(g => g.idx.length > 0)
+}
+
 function DueLabel({ x, state, today }: { x: State['subs'][number]; state: State; today: Date }) {
   const d = nextDue(x, state, today)
   if (x.manual)
@@ -1173,7 +1191,7 @@ function PayReminders({ state, upd, rates, today }: { state: State; upd: (f: (s:
               {x.name}
               {x.bank && <span className={'paybank ' + x.bank}>{PAY_NAME[x.bank]}</span>}
             </span>
-            <b className="paysum">{fmt(subPln(x, rates))} zł</b>
+            <b className="paysum">{fmt(subRemaining(x, rates))} zł</b>
             <button className="add paybtn" onClick={() => upd(s => void (s.subs[i].paid = true))}>
               Заплатил
             </button>
@@ -1189,7 +1207,7 @@ function SubsList({ state, upd, rates, today }: { state: State; upd: (f: (s: Sta
   const [open, setOpen] = useState<string | null>(null)
   return (
     <div className="mob sublist">
-      {subOrder(state, today).map(i => {
+      {subGroups(state, today).flatMap(g => [<div key={'h-' + g.key} className="subsec">{g.title}</div>, ...g.idx.map(i => {
         const x = state.subs[i]
         const pln = subPln(x, rates)
         return (
@@ -1202,6 +1220,7 @@ function SubsList({ state, upd, rates, today }: { state: State; upd: (f: (s: Sta
                   <DueLabel x={x} state={state} today={today} /> · {fmt(x.price)} {CUR_SIGN[x.cur ?? 'PLN']}
                   {x.cur && x.cur !== 'PLN' && <> ≈ {fmt(pln)} zł</>}
                   {x.partial && !x.paid && (x.paidAmt ?? 0) > 0 && <> · оплачено {fmt(x.paidAmt ?? 0)}</>}
+                  {!!x.once && <> · в этом месяце {fmt(subMonth(x, rates))} zł</>}
                 </div>
               </div>
               <input
@@ -1243,7 +1262,7 @@ function SubsList({ state, upd, rates, today }: { state: State; upd: (f: (s: Sta
             )}
           </div>
         )
-      })}
+      })])}
     </div>
   )
 }

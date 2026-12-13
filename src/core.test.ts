@@ -326,6 +326,31 @@ describe('доходы в валюте для налога', () => {
   })
 })
 
+describe('подписки и расходы: «плачу сам»', () => {
+  it('выписка не ставит галочку «плачу сам»; разовый вычет уменьшает месяц и пропадает с новым месяцем', async () => {
+    const st = await import('./state')
+    const calc = await import('./calc')
+    const s = sample()
+    s.payday = '2026-11-20'
+    s.subs = [
+      { id: 'm', name: 'Kwartirka Test', day: 10, price: 1000, paid: false, manual: true, once: 100 },
+      { id: 'a', name: 'Kwartirka Auto', day: 10, price: 1000, paid: false },
+    ]
+    const op = { id: 1, at: '2026-11-10T10:00:00Z', dir: -1, amount: 1000, cur: 'PLN', text: 'KWARTIRKA TEST' } as never
+    st.markSub(s, op, rates)
+    expect(s.subs[0].paid).toBe(false)
+    expect(s.subs[1].paid).toBe(true)
+    expect(calc.subMonth(s.subs[0], rates)).toBe(900)
+    expect(calc.subRemaining(s.subs[0], rates)).toBe(900)
+    expect(calc.payTotals(s, rates).subsAll.none).toBe(1900)
+    st.setPayday(s, '2026-12-20')
+    expect(s.subs[0].once).toBeUndefined()
+    expect(calc.subRemaining(s.subs[0], rates)).toBe(1000)
+    st.undoNewCycle(s)
+    expect(s.subs[0].once).toBe(100)
+  })
+})
+
 describe('уведомления сами разносятся по вкладкам', () => {
   async function setup() {
     const st = await import('./state')

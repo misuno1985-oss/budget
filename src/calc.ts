@@ -25,8 +25,10 @@ export function daysLeft(payday: string, today: Date): number {
 }
 
 export const subPln = (x: Sub, rates: Rates) => toPln({ v: x.price, cur: x.cur ?? 'PLN' }, rates)
-/** Сколько по подписке ещё не списано: цена минус уже оплаченные части. */
-export const subRemaining = (x: Sub, rates: Rates) => (x.paid ? 0 : Math.max(0, subPln(x, rates) - (x.paidAmt ?? 0)))
+/** Сколько по подписке платится в этом месяце: цена минус разовый вычет. */
+export const subMonth = (x: Sub, rates: Rates) => Math.max(0, subPln(x, rates) - (x.once ?? 0))
+/** Сколько по подписке ещё не списано: сумма этого месяца минус уже оплаченные части. */
+export const subRemaining = (x: Sub, rates: Rates) => (x.paid ? 0 : Math.max(0, subMonth(x, rates) - (x.paidAmt ?? 0)))
 export const subsLeft = (s: State, rates: Rates) => s.subs.reduce((a, x) => a + subRemaining(x, rates), 0)
 
 /** Суммы по способу оплаты: с карт (PKO и Revolut), готувкой и без указанного счёта. */
@@ -47,7 +49,7 @@ const split = <T,>(xs: T[], pay: (x: T) => Pay | undefined, pln: (x: T) => numbe
  */
 export function payTotals(s: State, rates: Rates) {
   const exp = split(s.expenses, r => r.pay, r => toPln(r.amt, rates))
-  const subsAll = split(s.subs, x => x.bank, x => subPln(x, rates))
+  const subsAll = split(s.subs, x => x.bank, x => subMonth(x, rates))
   const subsLeft = split(s.subs, x => x.bank, x => subRemaining(x, rates))
   const add = (a: PaySplit, b: PaySplit): PaySplit => ({ card: a.card + b.card, cash: a.cash + b.cash, none: a.none + b.none })
   return { exp, subsAll, subsLeft, total: add(exp, subsAll) }

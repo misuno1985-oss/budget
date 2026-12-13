@@ -218,7 +218,8 @@ export function markSub(s: State, op: Op, rates: Rates) {
   if (!text) return
   const pln = toPln({ v: op.amount, cur: op.cur }, rates)
   const near = (r: number) => r > 0 && Math.abs(pln - r) <= Math.max(2, r * 0.25)
-  const cands = s.subs.filter(x => !x.paid).map(x => ({ x, hit: merchantHit(x.name, text), rest: subRemaining(x, rates) }))
+  // «Плачу сам» выписка не отмечает — галочку там ставит только пользователь.
+  const cands = s.subs.filter(x => !x.paid && !x.manual).map(x => ({ x, hit: merchantHit(x.name, text), rest: subRemaining(x, rates) }))
   const hits = cands.filter(c => c.hit > 0)
   // Несколько подписок с похожей ценой (iCloud+ и Librus через Apple по 14,99) — ближе по дню месяца та, что списалась.
   const opDay = new Date(op.at).getDate()
@@ -284,10 +285,10 @@ export function setPayday(s: State, date: string) {
     at: new Date().toISOString(),
     payday: prev,
     facts: s.expenses.map(r => ({ id: r.id, v: r.amt.v })),
-    subs: s.subs.map(x => ({ id: x.id, paid: x.paid, paidAmt: x.paidAmt })),
+    subs: s.subs.map(x => ({ id: x.id, paid: x.paid, paidAmt: x.paidAmt, once: x.once })),
   }
   s.expenses.forEach(r => (r.amt = { ...r.amt, v: 0 }))
-  s.subs.forEach(x => ((x.paid = false), (x.paidAmt = 0)))
+  s.subs.forEach(x => ((x.paid = false), (x.paidAmt = 0), delete x.once))
 }
 
 export function undoNewCycle(s: State) {
@@ -300,7 +301,7 @@ export function undoNewCycle(s: State) {
   }
   for (const o of c.subs) {
     const x = s.subs.find(y => y.id === o.id)
-    if (x) Object.assign(x, { paid: o.paid, paidAmt: o.paidAmt })
+    if (x) Object.assign(x, { paid: o.paid, paidAmt: o.paidAmt }, o.once ? { once: o.once } : {})
   }
   s.lastCycle = undefined
 }
