@@ -209,7 +209,8 @@ export function unmatch(s: State, id: number, rates: Rates) {
  * Списание на подписку ставит галочку «оплачено» у подписки, которую узнали в тексте.
  * 1) сумма близка к остатку подписки — берём самую близкую;
  * 2) подписка, которую платят частями (телефоны), и списание меньше остатка — засчитываем часть, галочка — когда оплачено всё;
- * 3) однозначное название (Hetzner, OpenAI…) — засчитываем даже при другой сумме.
+ * 3) однозначное название (Hetzner, OpenAI…) — засчитываем и при другой сумме (подорожала, сменился тариф),
+ *    но не меньше половины цены: мелкое списание того же продавца — отдельная покупка, а не подписка.
  * Общие названия (APPLE.COM/BILL, «opłata», магазин цветов) — только по пункту 1.
  */
 export function markSub(s: State, op: Op, rates: Rates) {
@@ -228,7 +229,7 @@ export function markSub(s: State, op: Op, rates: Rates) {
     .filter(c => near(c.rest))
     .sort((a, b) => Math.abs(pln - a.rest) + dayGap(a.x.day) * 0.2 - (Math.abs(pln - b.rest) + dayGap(b.x.day) * 0.2))[0]
   const part = hits.find(c => c.x.partial && pln < c.rest - 0.01)
-  const strong = hits.find(c => c.hit === 2 && !c.x.partial)
+  const strong = hits.find(c => c.hit === 2 && !c.x.partial && pln >= c.rest * 0.5)
   if (close) {
     close.x.paid = true
     op.subId = close.x.id

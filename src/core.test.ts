@@ -351,6 +351,22 @@ describe('подписки и расходы: «плачу сам»', () => {
   })
 })
 
+describe('мелкая покупка у того же продавца — не подписка', () => {
+  it('списание меньше половины цены галочку не ставит, настоящая оплата и подорожание — ставят', async () => {
+    const st = await import('./state')
+    const run = (amount: number) => {
+      const s = sample()
+      s.subs = [{ id: 'c', name: 'Claude Тест', day: 20, price: 400, paid: false }]
+      const op = { id: 1, at: '2026-11-20T10:00:00Z', bank: 'pko', dir: -1, amount, cur: 'PLN', text: 'ANTHROPIC TEST', status: 'applied' } as any
+      st.markSub(s, op, rates)
+      return [s.subs[0].paid, op.subId]
+    }
+    expect(run(40)).toEqual([false, undefined])
+    expect(run(410)).toEqual([true, 'c'])
+    expect(run(900)).toEqual([true, 'c'])
+  })
+})
+
 describe('«плачу сам»: один раз за месяц бюджета', () => {
   it('отметил — в остатке не считается до новой зарплаты, с новой зарплатой считается снова один раз', async () => {
     const st = await import('./state')
